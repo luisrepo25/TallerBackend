@@ -8,8 +8,8 @@
 # que contiene su centroide.
 
 from django.contrib.gis.db.models.functions import Centroid
-from django.db.models import Avg, Count, Max, OuterRef, Q, Subquery
-from django.db.models.functions import TruncMonth
+from django.db.models import Avg, Count, Max, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Coalesce, TruncMonth
 
 from apps.analitica.models import Distrito
 from apps.analitica.zonificacion import resumen_distritos as resumen_zonificacion
@@ -34,6 +34,15 @@ def _con_distrito(qs, campo_geom: str):
     return qs.annotate(centro_geom=Centroid(campo_geom)).annotate(
         distrito_nombre=Subquery(distrito.values("nombre")[:1])
     )
+
+
+def _contar_infracciones(solo_reincidencias=False):
+    """Subconsulta: cuantas infracciones tiene el acta de la fila (0 si ninguna)."""
+    infracciones = Infraccion.objects.filter(acta=OuterRef("pk")).order_by()
+    if solo_reincidencias:
+        infracciones = infracciones.filter(es_reincidencia=True)
+    total = infracciones.values("acta").annotate(total=Count("pk")).values("total")
+    return Coalesce(Subquery(total), Value(0))
 
 
 def _filtrar_distrito(qs, distrito):
@@ -113,9 +122,11 @@ def consultar_inspecciones(
         "fecha_desc": ["-fecha_inspeccion", "-pk"],
         "fecha_asc": ["fecha_inspeccion", "pk"],
     }
+    # Conteos como subconsultas correlacionadas (no como Count sobre un JOIN): un Count agrupa
+    # la consulta y PostgreSQL rechaza la subconsulta del distrito, que usa predios.geom.
     qs = qs.annotate(
-        n_infracciones=Count("infraccion", distinct=True),
-        n_reincidencias=Count("infraccion", filter=Q(infraccion__es_reincidencia=True)),
+        n_infracciones=_contar_infracciones(),
+        n_reincidencias=_contar_infracciones(solo_reincidencias=True),
     ).order_by(*ordenes.get(r.normalizar(orden), ordenes["scoring_desc"]))
 
     limite = r.a_entero(limite, "limite", defecto=LIMITE_POR_DEFECTO)

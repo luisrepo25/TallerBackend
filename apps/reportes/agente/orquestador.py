@@ -86,7 +86,10 @@ def _ejecutar_herramienta(nombre: str, args: dict) -> list[dict]:
         raise ValueError(f"Herramienta desconocida: {nombre}")
     fn = HERRAMIENTAS_MAP[nombre]
     try:
-        return fn(**args)
+        # Punto de guardado: si la consulta falla en la base, solo se deshace ella. Sin esto
+        # PostgreSQL deja abortada la transaccion de toda la peticion y el reporte no se guarda.
+        with transaction.atomic():
+            return fn(**args)
     except Exception as exc:
         logger.warning("Error ejecutando herramienta %s(%s): %s", nombre, args, exc)
         return []

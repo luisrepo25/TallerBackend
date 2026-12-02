@@ -97,6 +97,18 @@ def conformar_columnas(
     return disponibles, disponibles
 
 
+def _varia(filas: list[dict], clave: str) -> bool:
+    """True si la columna toma al menos 2 valores distintos. Una columna constante (p. ej.
+    `distrito` cuando se filtro por un solo distrito) no sirve de eje: todas las barras
+    llevarian la misma etiqueta."""
+    return len({str(f.get(clave)) for f in filas}) > 1
+
+
+def _unica(filas: list[dict], clave: str) -> bool:
+    """True si cada fila tiene un valor distinto en la columna (identifica a la fila)."""
+    return len({str(f.get(clave)) for f in filas}) == len(filas)
+
+
 def autodetectar_grafico(columnas: list[dict], filas: list[dict]) -> dict | None:
     if not filas or len(filas) < 2:
         return None
@@ -114,16 +126,28 @@ def autodetectar_grafico(columnas: list[dict], filas: list[dict]) -> dict | None
         "fecha_inspeccion",
         "predio",
     ]
-    clave_x = None
-    for cand in candidatos_x:
-        if cand in claves_cols:
-            clave_x = cand
-            break
+    # Cada barra es UNA fila, asi que el mejor eje es una columna con un valor distinto en cada
+    # fila (el distrito en un resumen por distrito, el predio en una lista de predios). Una
+    # columna que se repite ("Comercial", "Comercial (2)"...) confunde y una constante no sirve.
+    todas_texto = [
+        c["clave"]
+        for c in columnas
+        if c["tipo"] in ("texto", "fecha") and not c["clave"].endswith("_id")
+    ]
+    # Orden de preferencia: (1) un candidato que identifique a cada fila; (2) el nombre del predio
+    # aunque se repita (dos predios homonimos o varias actas del mismo predio: las etiquetas se
+    # numeran en la web), que es mejor que una direccion; (3) cualquier otra columna de texto
+    # unica (el codigo de un hidrante); (4) cualquiera que al menos varie.
+    clave_x = next((c for c in candidatos_x if c in claves_cols and _unica(filas, c)), None)
+    if not clave_x and "predio" in claves_cols and _varia(filas, "predio"):
+        clave_x = "predio"
     if not clave_x:
-        for c in columnas:
-            if c["tipo"] in ("texto", "fecha") and not c["clave"].endswith("_id"):
-                clave_x = c["clave"]
-                break
+        clave_x = next((c for c in todas_texto if _unica(filas, c)), None)
+    if not clave_x:
+        clave_x = next(
+            (c for c in [*candidatos_x, *todas_texto] if c in claves_cols and _varia(filas, c)),
+            None,
+        )
     if not clave_x:
         return None
 
@@ -132,15 +156,18 @@ def autodetectar_grafico(columnas: list[dict], filas: list[dict]) -> dict | None
         "criticos",
         "porcentaje_critico",
         "total",
+        "actas_cerradas",
         "scoring_promedio",
         "scoring_riesgo",
         "infracciones",
         "reincidencias",
         "carga_fuego_promedio",
         "carga_fuego",
-        "actas_cerradas",
         "avance_pct",
     ]
+    # En una lista de campañas lo que se quiere ver es su avance, no cuántos críticos tienen.
+    if clave_x == "campania" and "avance_pct" in claves_cols:
+        candidatos_y = ["avance_pct", *candidatos_y]
     clave_y = None
     for cand in candidatos_y:
         if cand in claves_cols:
@@ -158,23 +185,29 @@ def autodetectar_grafico(columnas: list[dict], filas: list[dict]) -> dict | None
     if not clave_y:
         return None
 
-    # Determinar tipo de grafico
+    # Determinar tipo de grafico. El anillo reparte un total, asi que solo sirve con cantidades
+    # que se pueden sumar (conteos, m2, personas); un promedio, un porcentaje o un puntaje van
+    # en barras.
     meta_x = claves_cols[clave_x]
+    meta_y = claves_cols[clave_y]
+    es_sumable = meta_y["tipo"] == "numero" and meta_y.get("unidad", "") in ("", "m²", "pers.")
     if meta_x["tipo"] == "fecha" or clave_x == "mes":
         tipo_grafico = "linea"
-    elif len(filas) <= 6 and meta_x["tipo"] == "texto":
+    elif len(filas) <= 6 and meta_x["tipo"] == "texto" and es_sumable:
         tipo_grafico = "anillo"
     else:
         tipo_grafico = "barras"
 
     etiqueta_x = meta_x["etiqueta"]
-    etiqueta_y = claves_cols[clave_y]["etiqueta"]
+    etiqueta_y = meta_y["etiqueta"]
+    unidad_y = meta_y.get("unidad") or ("%" if meta_y["tipo"] == "porcentaje" else "")
     return {
         "tipo": tipo_grafico,
         "x": clave_x,
         "y": clave_y,
         "etiqueta_x": etiqueta_x,
         "etiqueta_y": etiqueta_y,
+        "unidad_y": unidad_y,
         "titulo": f"{etiqueta_y} por {etiqueta_x}",
     }
 

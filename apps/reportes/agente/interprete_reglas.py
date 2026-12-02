@@ -173,7 +173,7 @@ def interpretar_pregunta(pregunta: str) -> tuple[str, dict, list[str] | None, st
     # 7. Predios Catastrados
     if any(k in t for k in ("predio", "edificacion", "inmueble", "catastro", "desprotegido")):
         params = {}
-        if "critico" in t:
+        if "critic" in t:  # critico, critica, criticos, criticas
             params["cluster_riesgo"] = "Critico"
         elif "medio" in t:
             params["cluster_riesgo"] = "Medio"
@@ -206,7 +206,7 @@ def interpretar_pregunta(pregunta: str) -> tuple[str, dict, list[str] | None, st
 
     # 8. Inspecciones técnicas (por defecto)
     params = {}
-    if "critico" in t or "alto riesgo" in t:
+    if "critic" in t or "alto riesgo" in t:  # critico, critica, criticos, criticas
         params["cluster_riesgo"] = "Critico"
     elif "medio" in t:
         params["cluster_riesgo"] = "Medio"

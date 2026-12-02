@@ -24,3 +24,6 @@ htmlcov/
 *.xml
 build_all_ea_xml.py
 build_diseno_datos_drawio.py
+
+# Documentos de la materia (PDF pesados, no son código)
+aspectosLegales/
