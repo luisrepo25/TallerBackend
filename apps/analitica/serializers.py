@@ -90,3 +90,55 @@ class ResultadoClusteringSerializer(serializers.Serializer):
     ejecucion = ClusteringEjecucionSerializer()
     cantidad_actas = serializers.IntegerField()
     resumen = ResumenClusterSerializer(many=True)
+
+
+class ConteoRiesgoSerializer(ConteoClustersSerializer):
+    sin_clasificar = serializers.IntegerField(
+        help_text="Predios cuya ultima acta aun no tiene cluster (falta ejecutar el clustering)"
+    )
+
+
+class ResumenExtintorSerializer(serializers.Serializer):
+    estado = serializers.CharField()
+    predios = serializers.IntegerField()
+    criticos = serializers.IntegerField()
+    scoring_promedio = serializers.FloatField()
+
+
+class ResumenDistanciaSerializer(serializers.Serializer):
+    rango = serializers.CharField()
+    predios = serializers.IntegerField()
+    criticos = serializers.IntegerField()
+
+
+class ResumenHidrantesSerializer(serializers.Serializer):
+    activos = serializers.IntegerField()
+    fuera_de_servicio = serializers.IntegerField()
+
+
+class InfraccionFrecuenteSerializer(serializers.Serializer):
+    nombre = serializers.CharField()
+    total = serializers.IntegerField()
+    reincidencias = serializers.IntegerField()
+
+
+class ResumenInfraccionesSerializer(serializers.Serializer):
+    total = serializers.IntegerField()
+    reincidencias = serializers.IntegerField()
+    mas_frecuentes = InfraccionFrecuenteSerializer(many=True)
+
+
+class CierreSemanalSerializer(serializers.Serializer):
+    semana = serializers.DateField(help_text="Lunes de la semana")
+    cerradas = serializers.IntegerField()
+
+
+class ResumenPanelSerializer(serializers.Serializer):
+    predios_registrados = serializers.IntegerField()
+    predios_inspeccionados = serializers.IntegerField()
+    riesgo = ConteoRiesgoSerializer()
+    extintores = ResumenExtintorSerializer(many=True)
+    distancia_hidrante = ResumenDistanciaSerializer(many=True)
+    hidrantes = ResumenHidrantesSerializer()
+    infracciones = ResumenInfraccionesSerializer()
+    tendencia_cierres = CierreSemanalSerializer(many=True)

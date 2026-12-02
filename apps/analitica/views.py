@@ -13,9 +13,11 @@ from .serializers import (
     PuntoCalorSerializer,
     ResultadoClusteringSerializer,
     ResumenDistritosSerializer,
+    ResumenPanelSerializer,
     ZonaSugeridaSerializer,
 )
 from .services import AnaliticaConflicto, ejecutar_clustering
+from .resumen import resumen_panel
 from .zonificacion import mapa_calor, resumen_distritos, zonas_sugeridas
 
 # Vistas/ViewSets de esta app (capa de presentacion).
@@ -91,3 +93,14 @@ class ZonasSugeridasView(APIView):
         filtros.is_valid(raise_exception=True)
         zonas = zonas_sugeridas(limite=filtros.validated_data["limite"])
         return Response(ZonaSugeridaSerializer(zonas, many=True).data)
+
+
+class ResumenPanelView(APIView):
+    permission_classes = [ConsultaAnaliticaPermission]
+
+    @extend_schema(responses={200: ResumenPanelSerializer})
+    def get(self, request):
+        """Cifras agregadas para los graficos del panel principal: riesgo, extintores,
+        distancia al hidrante, hidrantes, infracciones mas frecuentes y cierres por semana.
+        Cuenta predios (ultima acta cerrada de cada uno), no actas."""
+        return Response(ResumenPanelSerializer(resumen_panel()).data)
